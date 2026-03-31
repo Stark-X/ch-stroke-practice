@@ -3,45 +3,116 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Chinese Character Stroke Practice</title>
+    <title>墨韵笔顺 - 沉浸式汉字练习</title>
     <script src="https://cdn.jsdelivr.net/npm/hanzi-writer@3.5.0/dist/hanzi-writer.min.js"></script>
     <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;700&display=swap');
+        :root {
+            --paper: #F9F6F1;
+            --ink: #2C3E50;
+            --seal: #E74C3C;
+        }
+        body {
+            background: var(--paper);
+            color: var(--ink);
+            font-family: 'Noto Serif SC', 'STKaiti', serif;
+        }
+        .hanzi-card {
+            transition: all 0.3s ease;
+            border: 1px solid transparent;
+        }
+        .hanzi-card:hover {
+            border-color: #E2DFD9;
+            box-shadow: 0 10px 30px -15px rgba(0,0,0,0.1);
+        }
+        .dot-grid {
+            background-image: radial-gradient(#d1d1d1 1px, transparent 1px);
+            background-size: 15px 15px;
+        }
+        .char-display {
+            background-image: 
+                linear-gradient(45deg, transparent 49.5%, #e8e8e8 49.5%, #e8e8e8 50.5%, transparent 50.5%),
+                linear-gradient(-45deg, transparent 49.5%, #e8e8e8 49.5%, #e8e8e8 50.5%, transparent 50.5%),
+                linear-gradient(0deg, transparent 49.5%, #e8e8e8 49.5%, #e8e8e8 50.5%, transparent 50.5%),
+                linear-gradient(90deg, transparent 49.5%, #e8e8e8 49.5%, #e8e8e8 50.5%, transparent 50.5%);
+            background-size: 100% 100%;
+            background-position: center;
+        }
+        .toast {
+            transform: translate(-50%, 100px);
+            opacity: 0;
+            transition: all 0.4s cubic-bezier(0.18, 0.89, 0.32, 1.28);
+        }
+        .toast.show {
+            transform: translate(-50%, 0);
+            opacity: 1;
+        }
+    </style>
 </head>
-<body class="bg-gray-50 min-h-screen">
-    <div class="max-w-6xl mx-auto p-6">
-        <h1 class="text-4xl font-bold text-gray-800 mb-6">Chinese Character Stroke Practice</h1>
-        <input type="text" id="input-box" placeholder="输入汉字..." 
-               class="w-full p-4 text-lg border-2 border-gray-300 rounded-lg focus:border-blue-500 focus:outline-none mb-8">
+<body class="min-h-screen pb-20">
+    <div class="max-w-5xl mx-auto p-8">
+        <header class="mb-16 text-center">
+            <h1 class="text-5xl font-light tracking-widest mb-8 opacity-90">墨韵笔顺</h1>
+            <div class="relative max-w-xl mx-auto">
+                <input type="text" id="input-box" placeholder="搜索汉字，开启临摹..." 
+                       class="w-full bg-transparent border-b-2 border-gray-300 py-3 px-2 text-2xl focus:border-[#E74C3C] focus:outline-none transition-colors text-center placeholder:text-gray-400" aria-label="输入汉字进行检索">
+            </div>
+        </header>
         <div id="characters-container"></div>
     </div>
+    
+    <div id="toast" class="toast fixed bottom-10 left-1/2 bg-[#2C3E50] text-white px-8 py-3 rounded-full shadow-2xl z-50 pointer-events-none" style="transform: translate(-50%, 100px);">
+        <span id="toast-msg"></span>
+    </div>
 
+    <script>
+        const writers = new Map();
+        let toastTimer;
+        
+        function showToast(msg) {
+            const el = document.getElementById('toast');
+            document.getElementById('toast-msg').innerText = msg;
+            el.classList.remove('show');
+            clearTimeout(toastTimer);
+            setTimeout(() => el.classList.add('show'), 10);
+            toastTimer = setTimeout(() => el.classList.remove('show'), 2500);
+        }
+    </script>
     <script>
         const input = document.getElementById('input-box');
         const container = document.getElementById('characters-container');
 
         input.addEventListener('input', (e) => {
             const chars = e.target.value.split('').filter(c => /[\u4e00-\u9fa5]/.test(c));
+            
+            // 清理旧的 writer 实例
+            writers.forEach(writer => {
+                if (writer && typeof writer.destroy === 'function') {
+                    writer.destroy();
+                }
+            });
+            writers.clear();
+            
             container.innerHTML = '';
             chars.forEach(char => createCharDisplay(char));
         });
 
         function createCharDisplay(char) {
             const div = document.createElement('div');
-            div.className = 'bg-white rounded-xl shadow-lg p-6 mb-8';
+            div.className = 'hanzi-card bg-white/80 backdrop-blur rounded-2xl shadow-sm p-8 mb-12';
             div.innerHTML = `
-                <div class="text-5xl font-bold text-gray-800 mb-6">${char}</div>
-                <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4 mb-6" id="strokes-${char}"></div>
-                <div class="flex gap-3 mb-6">
-                    <button onclick="copyStrokes('${char}')" class="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition">Copy Strokes</button>
+                <div class="flex justify-center mb-8">
+                    <div class="char-display text-5xl font-light tracking-wider inline-flex items-center justify-center rounded-lg border border-gray-200" style="width: 100px; height: 100px;">${char}</div>
                 </div>
-                <div class="bg-gray-50 rounded-lg p-4 flex items-center gap-4">
-                    <svg id="anim-${char}" xmlns="http://www.w3.org/2000/svg" width="200" height="200" class="border border-gray-300 rounded">
-                        <line x1="0" y1="0" x2="200" y2="200" stroke="#DDD" />
-                        <line x1="200" y1="0" x2="0" y2="200" stroke="#DDD" />
-                        <line x1="100" y1="0" x2="100" y2="200" stroke="#DDD" />
-                        <line x1="0" y1="100" x2="200" y2="100" stroke="#DDD" />
-                    </svg>
-                    <button onclick="animateChar('${char}')" class="px-6 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition">Show Animation</button>
+                <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3 mb-8" id="strokes-${char}"></div>
+                <div class="flex gap-3 mb-8 justify-center">
+                    <button onclick="copyStrokes('${char}')" class="px-6 py-2 bg-[#2C3E50] text-white rounded-full hover:bg-[#1a252f] transition" aria-label="复制 ${char} 的笔画">复制笔画</button>
+                    <button onclick="toggleQuiz('${char}')" class="px-6 py-2 bg-[#E74C3C] text-white rounded-full hover:bg-[#c0392b] transition" aria-label="开始临摹 ${char}">开始临摹</button>
+                </div>
+                <div class="dot-grid rounded-2xl p-6 flex flex-col items-center gap-4 border border-gray-200">
+                    <svg id="anim-${char}" xmlns="http://www.w3.org/2000/svg" width="240" height="240" class="rounded-lg border border-gray-300"></svg>
+                    <button onclick="animateChar('${char}')" class="px-6 py-2 border-2 border-[#2C3E50] text-[#2C3E50] rounded-full hover:bg-[#2C3E50] hover:text-white transition" aria-label="演示 ${char} 的笔顺">演示笔顺</button>
                 </div>
             `;
             container.appendChild(div);
@@ -53,47 +124,62 @@
             HanziWriter.loadCharacterData(char).then(data => {
                 data.strokes.forEach((stroke, i) => {
                     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-                    svg.setAttribute('width', '120');
-                    svg.setAttribute('height', '120');
-                    svg.classList.add('border', 'border-gray-300', 'rounded');
+                    svg.setAttribute('width', '100');
+                    svg.setAttribute('height', '100');
+                    svg.classList.add('dot-grid', 'rounded-lg', 'cursor-pointer', 'hover:shadow-md', 'transition');
+                    svg.setAttribute('tabindex', '0');
+                    svg.dataset.index = i;
+                    svg.dataset.char = char;
                     
-                    // Add 米字格 grid lines
-                    const line1 = document.createElementNS('http://www.w3.org/2000/svg', 'line');
-                    line1.setAttribute('x1', '0'); line1.setAttribute('y1', '0');
-                    line1.setAttribute('x2', '120'); line1.setAttribute('y2', '120');
-                    line1.setAttribute('stroke', '#DDD');
-                    svg.appendChild(line1);
-                    
-                    const line2 = document.createElementNS('http://www.w3.org/2000/svg', 'line');
-                    line2.setAttribute('x1', '120'); line2.setAttribute('y1', '0');
-                    line2.setAttribute('x2', '0'); line2.setAttribute('y2', '120');
-                    line2.setAttribute('stroke', '#DDD');
-                    svg.appendChild(line2);
-                    
-                    const line3 = document.createElementNS('http://www.w3.org/2000/svg', 'line');
-                    line3.setAttribute('x1', '60'); line3.setAttribute('y1', '0');
-                    line3.setAttribute('x2', '60'); line3.setAttribute('y2', '120');
-                    line3.setAttribute('stroke', '#DDD');
-                    svg.appendChild(line3);
-                    
-                    const line4 = document.createElementNS('http://www.w3.org/2000/svg', 'line');
-                    line4.setAttribute('x1', '0'); line4.setAttribute('y1', '60');
-                    line4.setAttribute('x2', '120'); line4.setAttribute('y2', '60');
-                    line4.setAttribute('stroke', '#DDD');
-                    svg.appendChild(line4);
+                    const highlightStroke = () => ensureWriter(char).highlightStroke(i);
+                    svg.addEventListener('mouseenter', highlightStroke);
+                    svg.addEventListener('focus', highlightStroke);
+                    svg.addEventListener('mouseleave', () => ensureWriter(char).hideOutline());
+                    svg.addEventListener('blur', () => ensureWriter(char).hideOutline());
+                    svg.addEventListener('click', () => copySingleStroke(svg));
+                    svg.addEventListener('keypress', (e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            copySingleStroke(svg);
+                        }
+                    });
                     
                     const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
-                    const transform = HanziWriter.getScalingTransform(120, 120, 5);
+                    const transform = HanziWriter.getScalingTransform(100, 100, 5);
                     g.setAttribute('transform', transform.transform);
                     for (let j = 0; j <= i; j++) {
                         const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
                         path.setAttribute('d', data.strokes[j]);
-                        path.style.fill = '#555';
+                        path.style.fill = '#2C3E50';
                         g.appendChild(path);
                     }
                     svg.appendChild(g);
                     grid.appendChild(svg);
                 });
+            });
+        }
+
+        async function copySingleStroke(svg) {
+            const canvas = document.createElement('canvas');
+            const ctx = canvas.getContext('2d');
+            canvas.width = 100;
+            canvas.height = 100;
+            
+            const clonedSvg = svg.cloneNode(true);
+            const xml = new XMLSerializer().serializeToString(clonedSvg);
+            const img = new Image();
+            
+            await new Promise(resolve => {
+                img.onload = () => {
+                    ctx.drawImage(img, 0, 0);
+                    resolve();
+                };
+                img.src = 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(xml)));
+            });
+            
+            canvas.toBlob(blob => {
+                navigator.clipboard.write([new ClipboardItem({'image/png': blob})]);
+                showToast('笔画已复制');
             });
         }
 
@@ -103,8 +189,8 @@
             const canvas = document.createElement('canvas');
             const ctx = canvas.getContext('2d');
             const cols = Math.ceil(Math.sqrt(svgs.length));
-            canvas.width = cols * 120;
-            canvas.height = Math.ceil(svgs.length / cols) * 120;
+            canvas.width = cols * 100;
+            canvas.height = Math.ceil(svgs.length / cols) * 100;
             
             for (let i = 0; i < svgs.length; i++) {
                 const svg = svgs[i].cloneNode(true);
@@ -113,23 +199,49 @@
                 const img = new Image();
                 await new Promise(resolve => {
                     img.onload = () => {
-                        ctx.drawImage(img, (i % cols) * 120, Math.floor(i / cols) * 120);
+                        ctx.drawImage(img, (i % cols) * 100, Math.floor(i / cols) * 100);
                         resolve();
                     };
                     img.src = 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(xml)));
                 });
             }
-            canvas.toBlob(blob => navigator.clipboard.write([new ClipboardItem({'image/png': blob})]));
+            canvas.toBlob(blob => {
+                navigator.clipboard.write([new ClipboardItem({'image/png': blob})]);
+                showToast('笔画已复制到剪贴板');
+            });
+        }
+
+        function ensureWriter(char) {
+            if (!writers.has(char)) {
+                const svg = document.getElementById(`anim-${char}`);
+                svg.innerHTML = `
+                    <line x1="0" y1="0" x2="240" y2="240" stroke="#ddd" stroke-width="1"/>
+                    <line x1="240" y1="0" x2="0" y2="240" stroke="#ddd" stroke-width="1"/>
+                    <line x1="120" y1="0" x2="120" y2="240" stroke="#ddd" stroke-width="1"/>
+                    <line x1="0" y1="120" x2="240" y2="120" stroke="#ddd" stroke-width="1"/>
+                `;
+                writers.set(char, HanziWriter.create(`anim-${char}`, char, {
+                    width: 240,
+                    height: 240,
+                    showOutline: true,
+                    strokeColor: '#2C3E50',
+                    radicalColor: '#E74C3C'
+                }));
+            }
+            return writers.get(char);
         }
 
         function animateChar(char) {
-            const svg = document.getElementById(`anim-${char}`);
-            const writer = HanziWriter.create(`anim-${char}`, char, {
-                width: 200, 
-                height: 200,
-                showOutline: true
+            ensureWriter(char).animateCharacter();
+        }
+
+        function toggleQuiz(char) {
+            ensureWriter(char).quiz({
+                showCharacter: true,
+                highlightColor: '#E74C3C',
+                onComplete: () => showToast('完成！写得很好！'),
+                onMistake: () => showToast('再试一次')
             });
-            writer.animateCharacter();
         }
     </script>
 </body>
